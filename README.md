@@ -89,7 +89,8 @@ Nel codice $s$ si chiama `scale` ed $\varepsilon$ si chiama `eps`.
 | `gpu.py` | Autodetector di GPU: rende disponibili a TensorFlow le librerie CUDA del venv |
 | `plot.py` | Genera `sorelu_plot.png`: funzione, derivate prima e seconda rispetto a `x`, derivate rispetto ad `alpha` e a `eps`, fattore radicale; controlla che coincidano con le formule sopra |
 | `mnist_compare.py` | Confronto ReLU vs `SoReLu` ottimizzata su MNIST, 3 seed × 5 epoche |
-| `examples.py` | Esempi in cui la `SoReLu` aiuta e in cui no (vedi [Esempi](#esempi)) |
+| `examples.py` | Esempi in cui la `SoReLu` aiuta e in cui no, contro ReLU e attivazioni razionali (vedi [Esempi](#esempi)) |
+| `rational.py` | Attivazioni razionali apprendibili per Keras (`PAU`, `Rational32`), usate come confronto |
 
 ## Installazione
 
@@ -185,16 +186,32 @@ sale a ~1,99 (`scale` ≈ 1,2) ed `eps` scende a ~0,83–0,88.
 
 ## Esempi
 
-`SoReLu/bin/python examples.py` (circa 10 minuti su GPU). Media su 3 seed:
+`SoReLu/bin/python examples.py` (circa 20–25 minuti su GPU). Media su 3 seed.
 
-| Esempio | ReLU | SoReLu | |
-|---|---|---|---|
-| Regressione `y = √x`, 1 strato da 8 neuroni (MSE) | 1,1e-3 | **3,6e-4** | ~3× meglio |
-| Regressione `y = x^0.3 + 0.5x`, 1 strato da 8 neuroni (MSE) | 3,8e-3 | **3,3e-4** | ~11× meglio, su ogni seed |
-| California housing, 1 strato da 16 (MSE test) | 0,333 | **0,319** | meglio su ogni seed |
-| California housing, 2 strati da 64 (MSE test) | **0,267** | 0,285 | peggio |
-| MNIST con input ×0,01 e SGD (accuratezza) | **0,268** | 0,200 | peggio, molto variabile |
-| MLP a 12 strati senza normalizzazione (accuratezza) | **0,958** | 0,953 | peggio |
+Oltre alla ReLU, la SoReLu è confrontata con due attivazioni razionali apprendibili
+(`rational.py`), cioè la famiglia nota più vicina alla sua forma:
+
+$$
+f(x) = \frac{a_0 + a_1 x + \dots + a_m x^m}{1 + |b_1| |x| + \dots + |b_n| |x|^n}
+$$
+
+con il denominatore "safe" di PAU (sempre $\ge 1$, niente poli), coefficienti condivisi
+nel layer e inizializzati approssimando la ReLU su $[-3, 3]$:
+
+- **PAU(5,4)**: grado di Molina et al. 2019 (*Padé Activation Units*), 10 parametri per layer;
+- **Rational(3,2)**: grado di Boullé et al. 2020 (*Rational neural networks*), 6 parametri.
+
+La SoReLu ne ha 2. Il pacchetto `rational-activations` esiste solo per PyTorch, quindi
+qui c'è un'implementazione Keras equivalente.
+
+| Esempio | ReLU | SoReLu | PAU(5,4) | Rational(3,2) |
+|---|---|---|---|---|
+| Regressione `y = √x`, 1 strato da 8 (MSE) | 1,1e-3 | 3,6e-4 | **7,5e-5** | 1,6e-4 |
+| Regressione `y = x^0.3 + 0.5x`, 1 strato da 8 (MSE) | 3,8e-3 | 3,3e-4 | **2,8e-4** | 5,6e-4 |
+| California housing, 1 strato da 16 (MSE test) | 0,333 | 0,319 | **0,312** | 0,331 |
+| California housing, 2 strati da 64 (MSE test) | **0,267** | 0,285 | 0,274 | 0,269 |
+| MNIST con input ×0,01 e SGD (accuratezza) | **0,268** | 0,200 | 0,230 | 0,180 |
+| MLP a 12 strati senza normalizzazione (accuratezza) | 0,958 | 0,953 | **0,960** | 0,958 |
 
 - Nelle regressioni "a radice" l'errore cala soprattutto vicino a 0 (per `x < 0,25`:
   8,0e-3 → 2,9e-3 e 3,7e-2 → 4,0e-3): la forma della SoReLu somiglia già a quella
@@ -204,7 +221,20 @@ sale a ~1,99 (`scale` ≈ 1,2) ed `eps` scende a ~0,83–0,88.
 - Con input molto piccoli la maggiore pendenza vicino a 0 non aiuta: con SGD il
   training è più instabile.
 - Nella rete profonda le attivazioni dell'ultimo strato sono più grandi (media 1,77
-  contro 1,33): è lo spostamento verso l'alto che si accumula.
+  contro 1,33): è lo spostamento verso l'alto che si accumula. Con PAU sono 1,14 e con
+  Rational(3,2) 0,90.
+
+Contro le razionali:
+
+- **PAU(5,4) batte la SoReLu in tutti e sei gli esempi.** Su `√x` l'errore è 5 volte
+  più basso (anche vicino a 0: 7,8e-4 contro 2,9e-3); su `x^0.3 + 0.5x` e su
+  California housing piccolo il vantaggio è piccolo (pari su un seed su tre in
+  `x^0.3 + 0.5x`).
+- **Rational(3,2)**, con 6 parametri, batte la SoReLu su `√x`, sulla rete housing grande
+  e sulla rete profonda; perde su `x^0.3 + 0.5x`, su MNIST con input piccoli e su
+  housing piccolo, dove un seed su tre va male (0,380).
+- Sulla rete housing grande e su MNIST con input piccoli resta davanti la ReLU a tutte
+  e tre le attivazioni apprendibili.
 
 ## Quando usarla
 
@@ -226,3 +256,10 @@ sale a ~1,99 (`scale` ≈ 1,2) ed `eps` scende a ~0,83–0,88.
 
 Sulla classificazione (MNIST) la ReLU basta e avanza; la SoReLu dà il meglio come
 attivazione di reti piccole per regressione su dati con andamento concavo.
+
+**Rispetto alle attivazioni razionali**, però, in quel caso d'uso PAU(5,4) fa meglio.
+Ha senso preferire la SoReLu solo se contano le sue garanzie di forma: 2 parametri
+interpretabili (pendenza asintotica `scale` e curvatura `eps`), uscita sempre nulla per
+`x ≤ 0` e crescente per `x > 0` (finché `alpha > 0`). Una razionale apprendibile non
+garantisce né l'una né l'altra cosa: la sua forma per `x < 0` e la monotonia dipendono
+dai coefficienti imparati. Se conta solo l'errore, conviene PAU.

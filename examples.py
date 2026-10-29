@@ -11,9 +11,11 @@ import numpy as np
 import tensorflow as tf
 
 from SoReLu_fast import SoReLu
+from rational import PAU, Rational32
 
 SEEDS = [0, 1, 2]
-ACTS = [("ReLU", tf.keras.layers.ReLU), ("SoReLu", SoReLu)]
+ACTS = [("ReLU", tf.keras.layers.ReLU), ("SoReLu", SoReLu),
+        ("PAU(5,4)", PAU), ("Rational(3,2)", Rational32)]
 
 
 def mlp(act, inp, hidden, out):
@@ -28,7 +30,7 @@ def report(title, results, fmt):
     print(f"\n## {title}")
     for name, vals in results.items():
         vals = np.array(vals)
-        print(f"  {name:12s} " + fmt(vals.mean(0)) + f"   (seed: {', '.join(fmt(v) for v in vals)})")
+        print(f"  {name:14s} " + fmt(vals.mean(0)) + f"   (seed: {', '.join(fmt(v) for v in vals)})")
 
 
 # 1) Regressione di funzioni con andamento a radice vicino a 0
