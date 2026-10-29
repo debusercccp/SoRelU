@@ -4,45 +4,45 @@ Funzione di attivazione per TensorFlow/Keras: una ReLU modulata da un fattore
 radicale, con due parametri apprendibili (`alpha`, `eps`).
 
 $$
-f(x) = \alpha \, r \, \sqrt{\frac{r + e^2}{e\,(r + \varepsilon)}}
-     = s \, r \, \sqrt{\frac{r + e^2}{r + \varepsilon}},
+f(x) = \alpha r \sqrt{\frac{r + e^2}{e (r + \varepsilon)}}
+     = s r \sqrt{\frac{r + e^2}{r + \varepsilon}},
 \qquad r = \max(0, x), \quad s = \frac{\alpha}{\sqrt{e}}
 $$
 
 $$
-f'(x) = s \, \sqrt{\frac{r + e^2}{r + \varepsilon}}
-        \left( 1 + \frac{r\,(\varepsilon - e^2)}{2\,(r + e^2)(r + \varepsilon)} \right)
+f'(x) = s \sqrt{\frac{r + e^2}{r + \varepsilon}}
+        \left( 1 + \frac{r (\varepsilon - e^2)}{2 (r + e^2)(r + \varepsilon)} \right)
         \quad \text{per } x > 0, \qquad f'(x) = 0 \quad \text{per } x \le 0
 $$
 
 $$
-f''(x) = \frac{s \, (\varepsilon - e^2) \, \big( r\,(e^2 + 3\varepsilon) + 4 e^2 \varepsilon \big)}
-              {4 \, (r + e^2)^{3/2} \, (r + \varepsilon)^{5/2}}
+f''(x) = \frac{s (\varepsilon - e^2) \big( r (e^2 + 3\varepsilon) + 4 e^2 \varepsilon \big)}
+              {4 (r + e^2)^{3/2} (r + \varepsilon)^{5/2}}
 \quad \text{per } x > 0, \qquad f''(x) = 0 \quad \text{per } x < 0
 $$
 
 Il segno dipende solo da $\varepsilon - e^2$: per $\varepsilon < e^2$ la funzione è
-concava sulla parte positiva (la pendenza scende da $s\,e/\sqrt{\varepsilon}$ verso
+concava sulla parte positiva (la pendenza scende da $s e /\sqrt{\varepsilon}$ verso
 $s$), per $\varepsilon > e^2$ è convessa, e per $\varepsilon = e^2$ si ha
-$f(x) = s \cdot \operatorname{relu}(x)$ esattamente. In $x = 0$ la derivata prima salta
-da $0$ a $s\,e/\sqrt{\varepsilon}$, quindi $f''$ ha lì un termine
-$\frac{s\,e}{\sqrt{\varepsilon}}\,\delta(x)$, come la ReLU.
+$f(x) = s \cdot \mathrm{relu}(x)$ esattamente. In $x = 0$ la derivata prima salta
+da $0$ a $s e /\sqrt{\varepsilon}$, quindi $f''$ ha lì un termine
+$\frac{s e}{\sqrt{\varepsilon}} \delta(x)$, come la ReLU.
 
 $$
 \frac{\partial f}{\partial \varepsilon}
-  = -\frac{s \, r}{2\,(r + \varepsilon)} \sqrt{\frac{r + e^2}{r + \varepsilon}}
-  = -\frac{s \, r \, \sqrt{r + e^2}}{2\,(r + \varepsilon)^{3/2}}
+  = -\frac{s r}{2 (r + \varepsilon)} \sqrt{\frac{r + e^2}{r + \varepsilon}}
+  = -\frac{s r \sqrt{r + e^2}}{2 (r + \varepsilon)^{3/2}}
 $$
 
 Sempre $\le 0$: aumentare $\varepsilon$ abbassa la curva, ed è nullo per $x \le 0$.
 Il parametro allenato è $\varepsilon_{\text{raw}}$, con
-$\varepsilon = \operatorname{softplus}(\varepsilon_{\text{raw}}) + 10^{-6}$, quindi
+$\varepsilon = \mathrm{softplus}(\varepsilon_{\text{raw}}) + 10^{-6}$, quindi
 nel gradiente compare anche
 $\partial \varepsilon / \partial \varepsilon_{\text{raw}} = \sigma(\varepsilon_{\text{raw}})$.
 
 $$
 \frac{\partial^2 f}{\partial \varepsilon^2}
-  = \frac{3 \, s \, r \, \sqrt{r + e^2}}{4\,(r + \varepsilon)^{5/2}}
+  = \frac{3 s r \sqrt{r + e^2}}{4 (r + \varepsilon)^{5/2}}
 $$
 
 Sempre $\ge 0$: $f$ è convessa in $\varepsilon$, quindi l'effetto di abbassamento si
@@ -50,7 +50,7 @@ attenua man mano che $\varepsilon$ cresce.
 
 $$
 \frac{\partial f}{\partial \alpha}
-  = r \sqrt{\frac{r + e^2}{e\,(r + \varepsilon)}}
+  = r \sqrt{\frac{r + e^2}{e (r + \varepsilon)}}
   = \frac{r}{\sqrt{e}} \sqrt{\frac{r + e^2}{r + \varepsilon}}
   = \frac{f(x)}{\alpha}
 $$
@@ -62,7 +62,7 @@ $$
   = r \sqrt{\frac{r + e^2}{r + \varepsilon}}
   = \frac{f(x)}{s},
 \qquad
-\frac{\partial f}{\partial \alpha} = \frac{1}{\sqrt{e}} \, \frac{\partial f}{\partial s}
+\frac{\partial f}{\partial \alpha} = \frac{1}{\sqrt{e}} \frac{\partial f}{\partial s}
 $$
 
 È il gradiente `dscale` calcolato in `SoReLu_fast.py`; il passaggio ad $\alpha$ è solo
